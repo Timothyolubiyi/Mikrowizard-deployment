@@ -1,48 +1,52 @@
 pipeline {
     agent any
 
-    environment {
-        SERVER = "your-server-ip"
-        USER = "ubuntu"
-    }
-
     stages {
 
-        stage('Checkout Code') {
+        stage('Pull Application Code') {
             steps {
-                git branch: 'main',
-                url: 'https://github.com/your-username/your-repo.git'
+                git 'https://github.com/Timothyolubiyi/Mikrowizard-deployment.git'
             }
         }
 
-        stage('Test') {
+        stage('Deploy MikroWizard Container') {
             steps {
-                echo "Running tests..."
-                sh 'echo "No tests configured yet"'
+                sh '''
+                docker stop mikrowizard || true
+                docker rm mikrowizard || true
+
+                docker pull mikrowizard/mikrowizard:latest
+
+                docker run -d \
+                  --name mikrowizard \
+                  -p 80:80 \
+                  -p 443:443 \
+                  -v mikrowizard_data:/data \
+                  --restart unless-stopped \
+                  mikrowizard/mikrowizard:latest
+                '''
             }
         }
 
-        stage('Deploy') {
+        stage('System Monitoring') {
             steps {
-                sshagent(['ec2-ssh-key']) {
-                    sh """
-                    ssh -o StrictHostKeyChecking=no ${USER}@${SERVER} '
-                        echo "Deploying application..."
-                        cd /var/www/html || mkdir -p /var/www/html
-                        sudo systemctl restart nginx || true
-                    '
-                    """
-                }
+                sh '''
+                echo "CPU and Memory Check"
+                free -m
+                df -h
+                uptime
+                '''
             }
         }
-    }
 
-    post {
-        success {
-            echo "Deployment Successful 🚀"
-        }
-        failure {
-            echo "Deployment Failed ❌"
+        stage('Health Check') {
+            steps {
+                sh '''
+                sleep 10
+                curl -f http://localhost || exit 1
+                echo "MikroWizard is running"
+                '''
+            }
         }
     }
 }
