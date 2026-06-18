@@ -1,0 +1,48 @@
+pipeline {
+    agent any
+
+    environment {
+        SERVER = "your-server-ip"
+        USER = "ubuntu"
+    }
+
+    stages {
+
+        stage('Checkout Code') {
+            steps {
+                git branch: 'main',
+                url: 'https://github.com/your-username/your-repo.git'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo "Running tests..."
+                sh 'echo "No tests configured yet"'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sshagent(['ec2-ssh-key']) {
+                    sh """
+                    ssh -o StrictHostKeyChecking=no ${USER}@${SERVER} '
+                        echo "Deploying application..."
+                        cd /var/www/html || mkdir -p /var/www/html
+                        sudo systemctl restart nginx || true
+                    '
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Deployment Successful 🚀"
+        }
+        failure {
+            echo "Deployment Failed ❌"
+        }
+    }
+}
